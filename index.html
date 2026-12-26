@@ -13,40 +13,79 @@
   <style>
     body { font-family: -apple-system, system-ui, sans-serif; margin: 24px; max-width: 480px; }
     label { display: block; margin-top: 12px; font-weight: 600; }
-    input { width: 100%; padding: 10px; font-size: 16px; margin-top: 4px; box-sizing: border-box; }
-    button { width: 100%; padding: 12px; font-size: 16px; margin-top: 18px; font-weight: 700; }
+    input { width: 100%; padding: 10px; font-size: 16px; margin-top: 4px; box-sizing: border-box; border: 1px solid #d0d0d0; border-radius: 6px; }
+    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    button { flex: 1; padding: 12px; font-size: 16px; font-weight: 700; border-radius: 6px; border: 1px solid #ccc; cursor: pointer; }
+    button#calc { background: #111; color: #fff; border-color: #111; }
+    button#clear { background: #f2f2f2; color: #111; }
     .box { margin-top: 18px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }
   </style>
 </head>
 <body>
   <h1>Etanol x Gasolina (E%)</h1>
 
-  <label>Preço Etanol (R$/L) <input id="pEta" type="number" step="0.01" /></label>
-  <label>Preço Gasolina (R$/L) <input id="pGas" type="number" step="0.01" /></label>
-  <label>Teor de etanol na gasolina (%) <input id="ePct" type="number" step="0.1" value="30" /></label>
-  <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="number" step="0.1" /></label>
-  <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="number" step="0.1" /></label>
+  <label>Preço Etanol (R$/L) <input id="pEta" type="text" inputmode="numeric" placeholder="0,00" /></label>
+  <label>Preço Gasolina (R$/L) <input id="pGas" type="text" inputmode="numeric" placeholder="0,00" /></label>
+  <label>Teor de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
+  <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
+  <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
 
-  <button id="calc">Calcular</button>
+  <div class="actions">
+    <button id="calc" type="button">Calcular</button>
+    <button id="clear" type="button">Limpar</button>
+  </div>
   <div id="out" class="box">Preencha os preços para calcular.</div>
 
   <script>
-    const ids = ["pEta", "pGas", "ePct", "cEta", "cGas"];
+    const config = [
+      { id: "pEta", decimals: 2, defaultValue: "" },
+      { id: "pGas", decimals: 2, defaultValue: "" },
+      { id: "ePct", decimals: 1, defaultValue: "30,0" },
+      { id: "cEta", decimals: 1, defaultValue: "" },
+      { id: "cGas", decimals: 1, defaultValue: "" }
+    ];
+
     const out = document.getElementById("out");
 
-    ids.forEach(id => {
+    function formatDecimals(raw, decimals) {
+      const digits = String(raw || "").replace(/\D/g, "");
+      if (!digits) return "";
+      const num = parseInt(digits, 10) / Math.pow(10, decimals);
+      return num.toLocaleString("pt-BR", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function parseMasked(id) {
+      const el = document.getElementById(id);
+      const normalized = el.value.replace(/\./g, "").replace(",", ".");
+      const val = parseFloat(normalized);
+      return Number.isFinite(val) ? val : 0;
+    }
+
+    config.forEach(({ id, decimals, defaultValue }) => {
       const el = document.getElementById(id);
       const saved = localStorage.getItem("flex_" + id);
-      if (saved !== null) el.value = saved;
-      el.addEventListener("input", () => localStorage.setItem("flex_" + id, el.value));
+      if (saved !== null) {
+        el.value = formatDecimals(saved, decimals);
+      } else if (defaultValue) {
+        el.value = defaultValue;
+      }
+
+      el.addEventListener("input", () => {
+        const digits = el.value.replace(/\D/g, "");
+        el.value = formatDecimals(digits, decimals);
+        localStorage.setItem("flex_" + id, digits);
+      });
     });
 
     document.getElementById("calc").addEventListener("click", () => {
-      const pEta = parseFloat(document.getElementById("pEta").value);
-      const pGas = parseFloat(document.getElementById("pGas").value);
-      const ePct = parseFloat(document.getElementById("ePct").value) || 0;
-      const cEta = parseFloat(document.getElementById("cEta").value);
-      const cGas = parseFloat(document.getElementById("cGas").value);
+      const pEta = parseMasked("pEta");
+      const pGas = parseMasked("pGas");
+      const ePct = parseMasked("ePct");
+      const cEta = parseMasked("cEta");
+      const cGas = parseMasked("cGas");
 
       if (!pEta || !pGas) {
         out.textContent = "Informe preço do etanol e da gasolina.";
@@ -59,7 +98,7 @@
         const melhor = custoEta <= custoGas ? "Etanol" : "Gasolina";
         out.innerHTML = `<strong>Compensa: ${melhor}</strong><br>
           Custo/km Etanol: R$ ${custoEta.toFixed(3)}<br>
-          Custo/km Gasolina: R$ ${custoGas.toFixed(3)} (E% informado: ${ePct}%)`;
+          Custo/km Gasolina: R$ ${custoGas.toFixed(3)} (E% informado: ${ePct.toFixed(1)}%)`;
         return;
       }
 
@@ -67,7 +106,15 @@
       const fatorRef = Math.max(0.60, Math.min(0.76, 0.70 - (ePct - 27) * 0.002));
       const melhor = relacao <= fatorRef ? "Etanol" : "Gasolina";
       out.innerHTML = `<strong>Compensa (estimativa): ${melhor}</strong><br>
-        Relação atual: ${(relacao * 100).toFixed(1)}% | Referência ajustada (E% ${ePct}%): ${(fatorRef * 100).toFixed(1)}%`;
+        Relação atual: ${(relacao * 100).toFixed(1)}% | Referência ajustada (E% ${ePct.toFixed(1)}%): ${(fatorRef * 100).toFixed(1)}%`;
+    });
+
+    document.getElementById("clear").addEventListener("click", () => {
+      ["pEta", "pGas", "cEta", "cGas"].forEach(id => {
+        document.getElementById(id).value = "";
+        localStorage.removeItem("flex_" + id);
+      });
+      out.textContent = "Preencha os preços para calcular.";
     });
 
     if ("serviceWorker" in navigator) {
