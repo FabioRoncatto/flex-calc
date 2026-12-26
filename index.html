@@ -4,6 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Flex E%" />
+  <meta name="theme-color" content="#111111" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <title>Flex E%</title>
   <style>
     body { font-family: -apple-system, system-ui, sans-serif; margin: 24px; max-width: 480px; }
@@ -58,13 +63,18 @@
         return;
       }
 
-      // Estimativa ajustada pelo teor de etanol na gasolina (referência calibrável)
       const relacao = pEta / pGas;
       const fatorRef = Math.max(0.60, Math.min(0.76, 0.70 - (ePct - 27) * 0.002));
       const melhor = relacao <= fatorRef ? "Etanol" : "Gasolina";
       out.innerHTML = `<strong>Compensa (estimativa): ${melhor}</strong><br>
         Relação atual: ${(relacao * 100).toFixed(1)}% | Referência ajustada (E% ${ePct}%): ${(fatorRef * 100).toFixed(1)}%`;
     });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js");
+      });
+    }
   </script>
 </body>
 </html>
