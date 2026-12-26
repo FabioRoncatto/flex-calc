@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Flex E%</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 24px; max-width: 480px; }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    input { width: 100%; padding: 10px; font-size: 16px; margin-top: 4px; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; font-size: 16px; margin-top: 18px; font-weight: 700; }
+    .box { margin-top: 18px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Etanol x Gasolina (E%)</h1>
+
+  <label>Preço Etanol (R$/L) <input id="pEta" type="number" step="0.01" /></label>
+  <label>Preço Gasolina (R$/L) <input id="pGas" type="number" step="0.01" /></label>
+  <label>Teor de etanol na gasolina (%) <input id="ePct" type="number" step="0.1" value="30" /></label>
+  <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="number" step="0.1" /></label>
+  <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="number" step="0.1" /></label>
+
+  <button id="calc">Calcular</button>
+  <div id="out" class="box">Preencha os preços para calcular.</div>
+
+  <script>
+    const ids = ["pEta", "pGas", "ePct", "cEta", "cGas"];
+    const out = document.getElementById("out");
+
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      const saved = localStorage.getItem("flex_" + id);
+      if (saved !== null) el.value = saved;
+      el.addEventListener("input", () => localStorage.setItem("flex_" + id, el.value));
+    });
+
+    document.getElementById("calc").addEventListener("click", () => {
+      const pEta = parseFloat(document.getElementById("pEta").value);
+      const pGas = parseFloat(document.getElementById("pGas").value);
+      const ePct = parseFloat(document.getElementById("ePct").value) || 0;
+      const cEta = parseFloat(document.getElementById("cEta").value);
+      const cGas = parseFloat(document.getElementById("cGas").value);
+
+      if (!pEta || !pGas) {
+        out.textContent = "Informe preço do etanol e da gasolina.";
+        return;
+      }
+
+      if (cEta > 0 && cGas > 0) {
+        const custoEta = pEta / cEta;
+        const custoGas = pGas / cGas;
+        const melhor = custoEta <= custoGas ? "Etanol" : "Gasolina";
+        out.innerHTML = `<strong>Compensa: ${melhor}</strong><br>
+          Custo/km Etanol: R$ ${custoEta.toFixed(3)}<br>
+          Custo/km Gasolina: R$ ${custoGas.toFixed(3)} (E% informado: ${ePct}%)`;
+        return;
+      }
+
+      // Estimativa ajustada pelo teor de etanol na gasolina (referência calibrável)
+      const relacao = pEta / pGas;
+      const fatorRef = Math.max(0.60, Math.min(0.76, 0.70 - (ePct - 27) * 0.002));
+      const melhor = relacao <= fatorRef ? "Etanol" : "Gasolina";
+      out.innerHTML = `<strong>Compensa (estimativa): ${melhor}</strong><br>
+        Relação atual: ${(relacao * 100).toFixed(1)}% | Referência ajustada (E% ${ePct}%): ${(fatorRef * 100).toFixed(1)}%`;
+    });
+  </script>
+</body>
+</html>
