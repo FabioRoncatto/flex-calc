@@ -22,24 +22,40 @@
     .result { display: flex; align-items: center; gap: 14px; }
     .result > div:first-child { flex: 1; }
     .letter { width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #fff; font-size: 72px; font-weight: 800; }
+    .tabs { display: flex; border-bottom: 1px solid #ccc; }
+    .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: #666; }
+    .tabs button.on { color: #111; border-bottom-color: #111; }
+    .note { margin-top: 12px; font-size: 14px; color: #666; }
     .version { margin-top: 18px; text-align: center; font-size: 12px; color: #666; }
   </style>
 </head>
 <body>
   <h1>Etanol x Gasolina (E%)</h1>
 
-  <label>Preço Etanol (R$/L) <input id="pEta" type="text" inputmode="numeric" placeholder="0,00" /></label>
-  <label>Preço Gasolina (R$/L) <input id="pGas" type="text" inputmode="numeric" placeholder="0,00" /></label>
-  <label>Teor atual de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
-  <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
-  <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
+  <nav class="tabs">
+    <button type="button" data-tela="telaCalc" class="on">Calcular</button>
+    <button type="button" data-tela="telaConfig">Configurações</button>
+  </nav>
 
-  <div class="actions">
-    <button id="calc" type="button">Calcular</button>
-    <button id="clear" type="button">Limpar</button>
-  </div>
-  <div id="out" class="box">Preencha os preços para calcular.</div>
-  <p class="version">Versão 20261227-5</p>
+  <section id="telaCalc">
+    <label>Preço Etanol (R$/L) <input id="pEta" type="text" inputmode="numeric" placeholder="0,00" /></label>
+    <label>Preço Gasolina (R$/L) <input id="pGas" type="text" inputmode="numeric" placeholder="0,00" /></label>
+
+    <div class="actions">
+      <button id="calc" type="button">Calcular</button>
+      <button id="clear" type="button">Limpar</button>
+    </div>
+    <div id="out" class="box">Preencha os preços para calcular.</div>
+    <p id="resumo" class="note"></p>
+  </section>
+
+  <section id="telaConfig" hidden>
+    <label>Teor atual de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
+    <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
+    <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
+    <p class="note">Salva sozinho enquanto você digita.</p>
+  </section>
+  <p class="version">Versão 20261227-6</p>
 
   <script>
     const config = [
@@ -69,14 +85,28 @@
       return Number.isFinite(val) ? val : 0;
     }
 
-    config.forEach(({ id, decimals, defaultValue }) => {
+    // Usada ao abrir o app e no Limpar: valor salvo ou, se não houver, o padrão.
+    function preencherCampos() {
+      config.forEach(({ id, decimals, defaultValue }) => {
+        const saved = localStorage.getItem("flex_" + id);
+        document.getElementById(id).value = saved ? formatDecimals(saved, decimals) : defaultValue;
+      });
+      out.textContent = "Preencha os preços para calcular.";
+    }
+
+    // Mostra a tela, atualiza o resumo e recalcula, para não deixar resultado antigo.
+    function abrirTela(id) {
+      ["telaCalc", "telaConfig"].forEach(t => { document.getElementById(t).hidden = t !== id; });
+      document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tela === id));
+      const valor = (campo) => document.getElementById(campo).value;
+      const temConsumo = parseMasked("cEta") > 0 && parseMasked("cGas") > 0;
+      document.getElementById("resumo").textContent = `E${valor("ePct").replace(/,0$/, "") || "?"} · ` +
+        (temConsumo ? `seu carro: ${valor("cEta")} e ${valor("cGas")}\u00a0km/L` : "média geral");
+      if (id === "telaCalc" && parseMasked("pEta") && parseMasked("pGas")) document.getElementById("calc").click();
+    }
+
+    config.forEach(({ id, decimals }) => {
       const el = document.getElementById(id);
-      const saved = localStorage.getItem("flex_" + id);
-      if (saved !== null) {
-        el.value = formatDecimals(saved, decimals);
-      } else if (defaultValue) {
-        el.value = defaultValue;
-      }
 
       el.addEventListener("input", () => {
         const digits = el.value.replace(/\D/g, "");
@@ -100,7 +130,7 @@
       const temConsumo = cEta > 0 && cGas > 0;
 
       if (ePct <= 0 || ePct > 100) {
-        out.textContent = "Informe o teor atual de etanol (entre 0 e 100%).";
+        out.textContent = "Informe o teor atual de etanol em Configurações (entre 0 e 100%).";
         return;
       }
 
@@ -119,13 +149,13 @@
         : "Compensa: " + (pEta < limite ? "Etanol" : "Gasolina");
 
       let html = `<strong>${titulo}</strong><br>
-        Etanol compensa até R$ ${fmt(limite, 2)}<br>
+        Etanol compensa até R$&nbsp;${fmt(limite, 2)}<br>
         Referência: ${fmt(referencia * 100, 1)}% (${temConsumo ? "seu carro" : "média geral"}, E${fmt(ePct, 0)})`;
 
       if (temConsumo) {
         const gasHoje = cGas * correcao;
-        html += `<br>Gasolina hoje: cerca de ${fmt(gasHoje, 1)} km/L
-          <br>Custo por km: etanol R$ ${fmt(pEta / cEta, 3)} · gasolina R$ ${fmt(pGas / gasHoje, 3)}`;
+        html += `<br>Gasolina hoje: cerca de ${fmt(gasHoje, 1)}&nbsp;km/L
+          <br>Custo por km: etanol R$&nbsp;${fmt(pEta / cEta, 3)} · gasolina R$&nbsp;${fmt(pGas / gasHoje, 3)}`;
       } else if (cEta > 0 || cGas > 0) {
         html += `<br>Falta um dos consumos: usei a média geral.`;
       }
@@ -139,12 +169,16 @@
     });
 
     document.getElementById("clear").addEventListener("click", () => {
-      ["pEta", "pGas"].forEach(id => {
-        document.getElementById(id).value = "";
-        localStorage.removeItem("flex_" + id);
-      });
-      out.textContent = "Preencha os preços para calcular.";
+      ["pEta", "pGas"].forEach(id => localStorage.removeItem("flex_" + id));
+      preencherCampos();
+      abrirTela("telaCalc");
     });
+
+    document.querySelectorAll(".tabs button").forEach(b =>
+      b.addEventListener("click", () => abrirTela(b.dataset.tela)));
+
+    preencherCampos();
+    abrirTela("telaCalc");
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
