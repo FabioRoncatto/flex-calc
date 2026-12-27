@@ -19,6 +19,9 @@
     button#calc { background: #111; color: #fff; border-color: #111; }
     button#clear { background: #f2f2f2; color: #111; }
     .box { margin-top: 18px; padding: 14px; border: 1px solid #ccc; border-radius: 8px; }
+    .result { display: flex; align-items: center; gap: 14px; }
+    .result > div:first-child { flex: 1; }
+    .letter { width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #fff; font-size: 72px; font-weight: 800; }
     .version { margin-top: 18px; text-align: center; font-size: 12px; color: #666; }
   </style>
 </head>
@@ -36,7 +39,7 @@
     <button id="clear" type="button">Limpar</button>
   </div>
   <div id="out" class="box">Preencha os preços para calcular.</div>
-  <p class="version">Versão 20261227-4</p>
+  <p class="version">Versão 20261227-5</p>
 
   <script>
     const config = [
@@ -129,7 +132,10 @@
       if (empate) {
         html += `<br><em>Tanto faz no bolso: a gasolina rende mais por tanque.</em>`;
       }
-      out.innerHTML = html;
+      const [letra, cor] = empate ? ["=", "#666"]
+        : pEta < limite ? ["E", "#2fa84f"] : ["G", "#f08a1c"];
+      out.innerHTML = `<div class="result"><div>${html}</div>
+        <div class="letter" style="background:${cor}" aria-hidden="true">${letra}</div></div>`;
     });
 
     document.getElementById("clear").addEventListener("click", () => {
