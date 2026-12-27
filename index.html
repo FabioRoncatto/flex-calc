@@ -55,7 +55,7 @@
     <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
     <p class="note">Salva sozinho enquanto você digita.</p>
   </section>
-  <p class="version">Versão 20261227-6</p>
+  <p class="version">Versão 20261227-7</p>
 
   <script>
     const config = [
@@ -168,17 +168,18 @@
         <div class="letter" style="background:${cor}" aria-hidden="true">${letra}</div></div>`;
     });
 
-    document.getElementById("clear").addEventListener("click", () => {
+    // Usada ao abrir o app e no Limpar: apaga só os preços e mantém as configurações.
+    function limpar() {
       ["pEta", "pGas"].forEach(id => localStorage.removeItem("flex_" + id));
       preencherCampos();
       abrirTela("telaCalc");
-    });
+    }
+    document.getElementById("clear").addEventListener("click", limpar);
 
     document.querySelectorAll(".tabs button").forEach(b =>
       b.addEventListener("click", () => abrirTela(b.dataset.tela)));
 
-    preencherCampos();
-    abrirTela("telaCalc");
+    limpar();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
