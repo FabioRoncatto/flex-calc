@@ -1,4 +1,4 @@
-const CACHE_NAME = "flex-calc-v1";
+const CACHE_NAME = "flex-calc-v2";
 const ASSETS = [
   "/flex-calc/",
   "/flex-calc/index.html",

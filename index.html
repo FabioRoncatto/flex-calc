@@ -26,9 +26,10 @@
 
   <label>Preço Etanol (R$/L) <input id="pEta" type="text" inputmode="numeric" placeholder="0,00" /></label>
   <label>Preço Gasolina (R$/L) <input id="pGas" type="text" inputmode="numeric" placeholder="0,00" /></label>
-  <label>Teor de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
+  <label>Teor atual de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
   <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
   <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
+  <label>Teor quando mediu o consumo (%) <input id="eMed" type="text" inputmode="numeric" placeholder="27,0" /></label>
 
   <div class="actions">
     <button id="calc" type="button">Calcular</button>
@@ -42,7 +43,8 @@
       { id: "pGas", decimals: 2, defaultValue: "" },
       { id: "ePct", decimals: 1, defaultValue: "30,0" },
       { id: "cEta", decimals: 1, defaultValue: "" },
-      { id: "cGas", decimals: 1, defaultValue: "" }
+      { id: "cGas", decimals: 1, defaultValue: "" },
+      { id: "eMed", decimals: 1, defaultValue: "27,0" }
     ];
 
     const out = document.getElementById("out");
@@ -92,25 +94,44 @@
         return;
       }
 
-      if (cEta > 0 && cGas > 0) {
-        const custoEta = pEta / cEta;
-        const custoGas = pGas / cGas;
-        const melhor = custoEta <= custoGas ? "Etanol" : "Gasolina";
-        out.innerHTML = `<strong>Compensa: ${melhor}</strong><br>
-          Custo/km Etanol: R$ ${custoEta.toFixed(3)}<br>
-          Custo/km Gasolina: R$ ${custoGas.toFixed(3)} (E% informado: ${ePct.toFixed(1)}%)`;
+      const eMed = parseMasked("eMed");
+      const temConsumo = cEta > 0 && cGas > 0;
+
+      if (ePct <= 0 || ePct > 100 || (temConsumo && (eMed <= 0 || eMed > 100))) {
+        out.textContent = "Informe os teores de etanol (entre 0 e 100%).";
         return;
       }
 
-      const relacao = pEta / pGas;
-      const fatorRef = Math.max(0.60, Math.min(0.76, 0.70 - (ePct - 27) * 0.002));
-      const melhor = relacao <= fatorRef ? "Etanol" : "Gasolina";
-      out.innerHTML = `<strong>Compensa (estimativa): ${melhor}</strong><br>
-        Relação atual: ${(relacao * 100).toFixed(1)}% | Referência ajustada (E% ${ePct.toFixed(1)}%): ${(fatorRef * 100).toFixed(1)}%`;
+      // O etanol misturado tem cerca de 34% menos energia por litro que a gasolina pura.
+      const energia = (e) => 1 - 0.34 * e / 100;
+      const fmt = (n, d) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+      // Sem consumos, parte da média de 70%, adotada aqui para E27.
+      const correcao = energia(ePct) / energia(temConsumo ? eMed : 27);
+      const referencia = (temConsumo ? cEta / cGas : 0.70) / correcao;
+      const limite = pGas * referencia;
+
+      // Até 2% de diferença fica dentro da margem de erro da medição.
+      const empate = Math.abs(pEta / limite - 1) <= 0.02;
+      const titulo = empate ? "Praticamente igual"
+        : "Compensa: " + (pEta < limite ? "Etanol" : "Gasolina");
+
+      let html = `<strong>${titulo}</strong><br>
+        Etanol compensa até R$ ${fmt(limite, 2)}<br>
+        Referência: ${fmt(referencia * 100, 1)}% (${temConsumo ? "seu carro" : "média geral"}, E${fmt(ePct, 0)})`;
+
+      if (temConsumo) {
+        const gasHoje = cGas * correcao;
+        html += `<br>Gasolina hoje: cerca de ${fmt(gasHoje, 1)} km/L
+          <br>Custo por km: etanol R$ ${fmt(pEta / cEta, 3)} · gasolina R$ ${fmt(pGas / gasHoje, 3)}`;
+      } else if (cEta > 0 || cGas > 0) {
+        html += `<br>Falta um dos consumos: usei a média geral.`;
+      }
+      out.innerHTML = html;
     });
 
     document.getElementById("clear").addEventListener("click", () => {
-      ["pEta", "pGas", "cEta", "cGas"].forEach(id => {
+      ["pEta", "pGas"].forEach(id => {
         document.getElementById(id).value = "";
         localStorage.removeItem("flex_" + id);
       });
