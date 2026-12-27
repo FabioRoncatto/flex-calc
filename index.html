@@ -36,7 +36,7 @@
     <button id="clear" type="button">Limpar</button>
   </div>
   <div id="out" class="box">Preencha os preços para calcular.</div>
-  <p class="version">Versão 20261227-3</p>
+  <p class="version">Versão 20261227-4</p>
 
   <script>
     const config = [
@@ -125,6 +125,9 @@
           <br>Custo por km: etanol R$ ${fmt(pEta / cEta, 3)} · gasolina R$ ${fmt(pGas / gasHoje, 3)}`;
       } else if (cEta > 0 || cGas > 0) {
         html += `<br>Falta um dos consumos: usei a média geral.`;
+      }
+      if (empate) {
+        html += `<br><em>Tanto faz no bolso: a gasolina rende mais por tanque.</em>`;
       }
       out.innerHTML = html;
     });
