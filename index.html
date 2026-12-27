@@ -30,14 +30,13 @@
   <label>Teor atual de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
   <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
   <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
-  <label>Teor quando mediu o consumo (%) <input id="eMed" type="text" inputmode="numeric" placeholder="27,0" /></label>
 
   <div class="actions">
     <button id="calc" type="button">Calcular</button>
     <button id="clear" type="button">Limpar</button>
   </div>
   <div id="out" class="box">Preencha os preços para calcular.</div>
-  <p class="version">Versão 20261227</p>
+  <p class="version">Versão 20261227-2</p>
 
   <script>
     const config = [
@@ -45,8 +44,7 @@
       { id: "pGas", decimals: 2, defaultValue: "" },
       { id: "ePct", decimals: 1, defaultValue: "30,0" },
       { id: "cEta", decimals: 1, defaultValue: "" },
-      { id: "cGas", decimals: 1, defaultValue: "" },
-      { id: "eMed", decimals: 1, defaultValue: "27,0" }
+      { id: "cGas", decimals: 1, defaultValue: "" }
     ];
 
     const out = document.getElementById("out");
@@ -96,11 +94,10 @@
         return;
       }
 
-      const eMed = parseMasked("eMed");
       const temConsumo = cEta > 0 && cGas > 0;
 
-      if (ePct <= 0 || ePct > 100 || (temConsumo && (eMed <= 0 || eMed > 100))) {
-        out.textContent = "Informe os teores de etanol (entre 0 e 100%).";
+      if (ePct <= 0 || ePct > 100) {
+        out.textContent = "Informe o teor atual de etanol (entre 0 e 100%).";
         return;
       }
 
@@ -108,8 +105,8 @@
       const energia = (e) => 1 - 0.34 * e / 100;
       const fmt = (n, d) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-      // Sem consumos, parte da média de 70%, adotada aqui para E27.
-      const correcao = energia(ePct) / energia(temConsumo ? eMed : 27);
+      // Consumos informados e a média de 70% são considerados como medidos com E27.
+      const correcao = energia(ePct) / energia(27);
       const referencia = (temConsumo ? cEta / cGas : 0.70) / correcao;
       const limite = pGas * referencia;
 
