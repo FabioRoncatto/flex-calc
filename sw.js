@@ -1,4 +1,5 @@
-const CACHE_NAME = "flex-calc-v2";
+// A cada publicacao, mudar esta data e a do rodape do index.html.
+const CACHE_NAME = "flex-calc-20261227";
 const ASSETS = [
   "/flex-calc/",
   "/flex-calc/index.html",
