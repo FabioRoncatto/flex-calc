@@ -23,8 +23,16 @@
     .result > div:first-child { flex: 1; }
     .letter { width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: #fff; font-size: 72px; font-weight: 800; }
     .tabs { display: flex; border-bottom: 1px solid #ccc; }
-    .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: #666; }
+    .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: #666; padding: 12px 4px; }
     .tabs button.on { color: #111; border-bottom-color: #111; }
+    table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 8px; text-align: right; border-bottom: 1px solid #ddd; }
+    thead th { font-size: 22px; }
+    th:first-child { text-align: left; font-size: 16px; }
+    thead .E { background: #2fa84f; color: #fff; }
+    thead .G { background: #f08a1c; color: #fff; }
+    td.E { background: #e6f5ea; font-weight: 700; }
+    td.G { background: #fdf0e0; font-weight: 700; }
     .note { margin-top: 12px; font-size: 14px; color: #666; }
     .version { margin-top: 18px; text-align: center; font-size: 12px; color: #666; }
   </style>
@@ -34,7 +42,8 @@
 
   <nav class="tabs">
     <button type="button" data-tela="telaCalc" class="on">Calcular</button>
-    <button type="button" data-tela="telaConfig">Configurações</button>
+    <button type="button" data-tela="telaTabela">Abastecer</button>
+    <button type="button" data-tela="telaConfig">Ajustes</button>
   </nav>
 
   <section id="telaCalc">
@@ -49,13 +58,17 @@
     <p id="resumo" class="note"></p>
   </section>
 
+  <section id="telaTabela" hidden>
+    <div id="tabela"></div>
+  </section>
+
   <section id="telaConfig" hidden>
     <label>Teor atual de etanol na gasolina (%) <input id="ePct" type="text" inputmode="numeric" placeholder="30,0" /></label>
     <label>Consumo Etanol (km/L - opcional) <input id="cEta" type="text" inputmode="numeric" placeholder="0,0" /></label>
     <label>Consumo Gasolina (km/L - opcional) <input id="cGas" type="text" inputmode="numeric" placeholder="0,0" /></label>
     <p class="note">Salva sozinho enquanto você digita.</p>
   </section>
-  <p class="version">Versão 20261227-7</p>
+  <p class="version">Versão 20261228</p>
 
   <script>
     const config = [
@@ -96,13 +109,14 @@
 
     // Mostra a tela, atualiza o resumo e recalcula, para não deixar resultado antigo.
     function abrirTela(id) {
-      ["telaCalc", "telaConfig"].forEach(t => { document.getElementById(t).hidden = t !== id; });
+      ["telaCalc", "telaTabela", "telaConfig"].forEach(t => { document.getElementById(t).hidden = t !== id; });
       document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tela === id));
       const valor = (campo) => document.getElementById(campo).value;
       const temConsumo = parseMasked("cEta") > 0 && parseMasked("cGas") > 0;
       document.getElementById("resumo").textContent = `E${valor("ePct").replace(/,0$/, "") || "?"} · ` +
         (temConsumo ? `seu carro: ${valor("cEta")} e ${valor("cGas")}\u00a0km/L` : "média geral");
       if (id === "telaCalc" && parseMasked("pEta") && parseMasked("pGas")) document.getElementById("calc").click();
+      if (id === "telaTabela") montarTabela();
     }
 
     config.forEach(({ id, decimals }) => {
@@ -114,6 +128,45 @@
         localStorage.setItem("flex_" + id, digits);
       });
     });
+
+    const fmt = (n, d) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    // O etanol misturado tem cerca de 34% menos energia por litro que a gasolina pura.
+    const energia = (e) => 1 - 0.34 * e / 100;
+
+    // Conta única, usada no resultado e na tabela.
+    function comparar() {
+      const cEta = parseMasked("cEta");
+      const cGas = parseMasked("cGas");
+      // Consumos informados e a média de 70% são considerados como medidos com E27.
+      const correcao = energia(parseMasked("ePct")) / energia(27);
+      const referencia = (cEta > 0 && cGas > 0 ? cEta / cGas : 0.70) / correcao;
+      const limite = parseMasked("pGas") * referencia;
+      const relacao = parseMasked("pEta") / limite;
+      // Até 2% de diferença fica dentro da margem de erro da medição.
+      const letra = Math.abs(relacao - 1) <= 0.02 ? "=" : relacao < 1 ? "E" : "G";
+      return { correcao, referencia, limite, letra };
+    }
+
+    // Quanto custa abastecer por litros, com destaque para o combustível que compensa.
+    function montarTabela() {
+      const tabela = document.getElementById("tabela");
+      const pEta = parseMasked("pEta");
+      const pGas = parseMasked("pGas");
+      const ePct = parseMasked("ePct");
+      if (!pEta || !pGas) {
+        tabela.innerHTML = `<div class="box">Preencha os preços em Calcular.</div>`;
+        return;
+      }
+      const letra = ePct > 0 && ePct <= 100 ? comparar().letra : "";
+      const classe = (c) => c === letra ? ` class="${c}"` : "";
+      const linhas = [5, 10, 15, 20, 25, 30, 35, 40, 45].map(l => `<tr><th scope="row">${l}&nbsp;L</th>
+        <td${classe("G")}>R$&nbsp;${fmt(l * pGas, 2)}</td><td${classe("E")}>R$&nbsp;${fmt(l * pEta, 2)}</td></tr>`).join("");
+      const nota = { "=": "Praticamente igual: tanto faz no bolso.", E: "Em destaque: etanol, que compensa.", G: "Em destaque: gasolina, que compensa." }[letra]
+        || "Informe o teor de etanol em Ajustes para ver qual compensa.";
+      tabela.innerHTML = `<table><thead><tr><th scope="col">Litros</th><th scope="col"${classe("G")}>G</th><th scope="col"${classe("E")}>E</th></tr></thead>
+        <tbody>${linhas}</tbody></table><p class="note">${nota}</p>`;
+    }
 
     document.getElementById("calc").addEventListener("click", () => {
       const pEta = parseMasked("pEta");
@@ -130,21 +183,12 @@
       const temConsumo = cEta > 0 && cGas > 0;
 
       if (ePct <= 0 || ePct > 100) {
-        out.textContent = "Informe o teor atual de etanol em Configurações (entre 0 e 100%).";
+        out.textContent = "Informe o teor atual de etanol em Ajustes (entre 0 e 100%).";
         return;
       }
 
-      // O etanol misturado tem cerca de 34% menos energia por litro que a gasolina pura.
-      const energia = (e) => 1 - 0.34 * e / 100;
-      const fmt = (n, d) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
-
-      // Consumos informados e a média de 70% são considerados como medidos com E27.
-      const correcao = energia(ePct) / energia(27);
-      const referencia = (temConsumo ? cEta / cGas : 0.70) / correcao;
-      const limite = pGas * referencia;
-
-      // Até 2% de diferença fica dentro da margem de erro da medição.
-      const empate = Math.abs(pEta / limite - 1) <= 0.02;
+      const { correcao, referencia, limite, letra } = comparar();
+      const empate = letra === "=";
       const titulo = empate ? "Praticamente igual"
         : "Compensa: " + (pEta < limite ? "Etanol" : "Gasolina");
 
@@ -162,8 +206,7 @@
       if (empate) {
         html += `<br><em>Tanto faz no bolso: a gasolina rende mais por tanque.</em>`;
       }
-      const [letra, cor] = empate ? ["=", "#666"]
-        : pEta < limite ? ["E", "#2fa84f"] : ["G", "#f08a1c"];
+      const cor = { "=": "#666", E: "#2fa84f", G: "#f08a1c" }[letra];
       out.innerHTML = `<div class="result"><div>${html}</div>
         <div class="letter" style="background:${cor}" aria-hidden="true">${letra}</div></div>`;
     });
